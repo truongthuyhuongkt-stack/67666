@@ -1,0 +1,121 @@
+if not game:IsLoaded() then game.Loaded:Wait() end
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local LP = Players.LocalPlayer
+
+local function attachGui(screenGui)
+	local playerGui = LP:FindFirstChildOfClass("PlayerGui")
+	local placed = false
+	pcall(function()
+		if gethui then
+			screenGui.Parent = gethui()
+			placed = true
+		end
+	end)
+	if not placed then
+		pcall(function()
+			if syn and syn.protect_gui then
+				syn.protect_gui(screenGui)
+				screenGui.Parent = CoreGui
+				placed = true
+			end
+		end)
+	end
+	if not placed then
+		pcall(function()
+			screenGui.Parent = playerGui or CoreGui
+			placed = true
+		end)
+	end
+	if not placed and playerGui then
+		screenGui.Parent = playerGui
+	end
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FlippyLaunchScreen"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 1000000
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+attachGui(ScreenGui)
+
+-- Lớp nền phủ đen toàn màn hình
+local Overlay = Instance.new("Frame")
+Overlay.Size = UDim2.new(1, 0, 1, 0)
+Overlay.Position = UDim2.new(0, 0, 0, 0)
+Overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Overlay.BackgroundTransparency = 0
+Overlay.BorderSizePixel = 0
+Overlay.Active = true
+Overlay.Parent = ScreenGui
+
+-- Dòng @flippy_runix
+local HandleLabel = Instance.new("TextLabel")
+HandleLabel.Size = UDim2.new(0, 260, 0, 20)
+HandleLabel.Position = UDim2.new(0.5, -130, 0.5, -78)
+HandleLabel.BackgroundTransparency = 1
+HandleLabel.Text = "@flippy_runix"
+HandleLabel.TextColor3 = Color3.fromRGB(175, 175, 175)
+HandleLabel.TextSize = 13
+HandleLabel.Font = Enum.Font.GothamMedium
+HandleLabel.Parent = Overlay
+
+-- Dòng FLIPPY
+local FlippyLabel = Instance.new("TextLabel")
+FlippyLabel.Size = UDim2.new(0, 260, 0, 24)
+FlippyLabel.Position = UDim2.new(0.5, -130, 0.5, -54)
+FlippyLabel.BackgroundTransparency = 1
+FlippyLabel.Text = "FLIPPY"
+FlippyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+FlippyLabel.TextSize = 20
+FlippyLabel.Font = Enum.Font.GothamBold
+FlippyLabel.Parent = Overlay
+
+-- Chữ HUB bên dưới @flippy_runix / FLIPPY
+local HubLabel = Instance.new("TextLabel")
+HubLabel.Size = UDim2.new(0, 260, 0, 32)
+HubLabel.Position = UDim2.new(0.5, -130, 0.5, -30)
+HubLabel.BackgroundTransparency = 1
+HubLabel.Text = "HUB"
+HubLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+HubLabel.TextSize = 28
+HubLabel.Font = Enum.Font.GothamBlack
+HubLabel.Parent = Overlay
+
+-- Nút LAUNCH bên dưới
+local LaunchBtn = Instance.new("TextButton")
+LaunchBtn.Size = UDim2.new(0, 176, 0, 44)
+LaunchBtn.Position = UDim2.new(0.5, -88, 0.5, 22)
+LaunchBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+LaunchBtn.Text = "LAUNCH"
+LaunchBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+LaunchBtn.TextSize = 14
+LaunchBtn.Font = Enum.Font.GothamBlack
+LaunchBtn.AutoButtonColor = false
+LaunchBtn.Parent = Overlay
+Instance.new("UICorner", LaunchBtn).CornerRadius = UDim.new(0, 8)
+
+local launched = false
+LaunchBtn.MouseButton1Click:Connect(function()
+	if launched then return end
+	launched = true
+	LaunchBtn.Text = "LOADING..."
+
+	local fadeInfo = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(Overlay, fadeInfo, { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(HandleLabel, fadeInfo, { TextTransparency = 1 }):Play()
+	TweenService:Create(FlippyLabel, fadeInfo, { TextTransparency = 1 }):Play()
+	TweenService:Create(HubLabel, fadeInfo, { TextTransparency = 1 }):Play()
+	TweenService:Create(LaunchBtn, fadeInfo, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+
+	task.wait(0.38)
+	if ScreenGui and ScreenGui.Parent then
+		ScreenGui:Destroy()
+	end
+
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/truongthuyhuongkt-stack/67666/refs/heads/main/chimbe.lua.txt", true))()
+end)
