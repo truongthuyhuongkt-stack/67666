@@ -1,0 +1,99 @@
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+
+-- Tạo ScreenGui hỗation đầy đủ màn hình (PC & Mobile)
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FlippyHubLoader"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true -- Phủ kín toàn bộ màn hình kể cả thanh notch/status bar trên điện thoại
+
+-- Thử đưa vào CoreGui (nếu executor hỗ trợ), nếu không sẽ vào PlayerGui
+local parentTarget = CoreGui
+if not pcall(function() screenGui.Parent = parentTarget end) then
+    screenGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- Khung nền đen phủ toàn màn hình
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(1, 0, 1, 0)
+mainFrame.Position = UDim2.new(0, 0, 0, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+-- Container chứa nội dung ở chính giữa
+local container = Instance.new("Frame")
+container.Size = UDim2.new(1, 0, 0.4, 0)
+container.Position = UDim2.new(0, 0, 0.3, 0)
+container.BackgroundTransparency = 1
+container.Parent = mainFrame
+
+-- UIListLayout để sắp xếp các dòng chữ theo thứ tự từ trên xuống dưới
+local layout = Instance.new("UIListLayout")
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.VerticalAlignment = Enum.VerticalAlignment.Center
+layout.Padding = UDim.new(0, 8)
+layout.Parent = container
+
+-- 1. Dòng chữ bên trên: @flippy_runix
+local authorText = Instance.new("TextLabel")
+authorText.LayoutOrder = 1
+authorText.Size = UDim2.new(1, 0, 0, 24)
+authorText.BackgroundTransparency = 1
+authorText.Text = "@flippy_runix"
+authorText.TextColor3 = Color3.fromRGB(160, 160, 160)
+authorText.TextSize = 16
+authorText.Font = Enum.Font.SourceSans
+authorText.Parent = container
+
+-- 2. Dòng chữ chính giữa: Flippy hub
+local titleText = Instance.new("TextLabel")
+titleText.LayoutOrder = 2
+titleText.Size = UDim2.new(1, 0, 0, 50)
+titleText.BackgroundTransparency = 1
+titleText.Text = "Flippy hub"
+titleText.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleText.TextSize = 42
+titleText.Font = Enum.Font.SourceSansBold
+titleText.Parent = container
+
+-- 3. Dòng chữ bên dưới Flippy hub: Meme dash by flippy
+local subtitleText = Instance.new("TextLabel")
+subtitleText.LayoutOrder = 3
+subtitleText.Size = UDim2.new(1, 0, 0, 28)
+subtitleText.BackgroundTransparency = 1
+subtitleText.Text = "Meme dash by flippy"
+subtitleText.TextColor3 = Color3.fromRGB(200, 200, 200)
+subtitleText.TextSize = 20
+subtitleText.Font = Enum.Font.SourceSansMedium
+subtitleText.Parent = container
+
+-- 4. Dòng chữ dưới cùng: launch
+local statusText = Instance.new("TextLabel")
+statusText.LayoutOrder = 4
+statusText.Size = UDim2.new(1, 0, 0, 24)
+statusText.BackgroundTransparency = 1
+statusText.Text = "launch"
+statusText.TextColor3 = Color3.fromRGB(120, 120, 120)
+statusText.TextSize = 15
+statusText.Font = Enum.Font.SourceSansItalic
+statusText.Parent = container
+
+-- Thời gian hiển thị trước khi mờ dần
+task.wait(1.5)
+
+-- Hiệu ứng mờ dần (Fade out)
+local tweenInfo = TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+TweenService:Create(mainFrame, tweenInfo, {BackgroundTransparency = 1}):Play()
+TweenService:Create(authorText, tweenInfo, {TextTransparency = 1}):Play()
+TweenService:Create(titleText, tweenInfo, {TextTransparency = 1}):Play()
+TweenService:Create(subtitleText, tweenInfo, {TextTransparency = 1}):Play()
+TweenService:Create(statusText, tweenInfo, {TextTransparency = 1}):Play()
+
+task.wait(1)
+screenGui:Destroy()
+
+-- Chạy script chính
+loadstring(game:HttpGet("https://raw.githubusercontent.com/truongthuyhuongkt-stack/67666/refs/heads/main/chimbe.lua.txt", true))()
