@@ -1,0 +1,891 @@
+if not game:IsLoaded() then game.Loaded:Wait() end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+local LP = Players.LocalPlayer
+getgenv().FlippyConfig = {
+	SpeedHack = false, WalkSpeed = 16,
+	JumpPowerHack = false, JumpPower = 50,
+	WallFling = false, AutoJump = false, AutoFarmLevel = false,
+	RemoveWalls = false, AntiAFK = true
+}
+
+local Lang, AirPos, hiddenWalls, connections = "VI", nil, {}, {}
+local isUnloaded = false
+local function trackConn(conn)
+	table.insert(connections, conn)
+	return conn
+end
+
+local Locales = {
+	VI = {
+		Header = "FLIPPY HUB",
+		SectionMain = "CHỨC NĂNG",
+		SectionSpeed = "CHỈ SỐ",
+		Speed = "Tốc độ (1 - 1000)",
+		SpeedHack = "Speed Hack",
+		JumpPowerHack = "Sức mạnh nhảy",
+		JumpPower = "Lực nhảy (1 - 1000)",
+		WallFling = "Fling Tường",
+		AutoJump = "Nhảy Tự Động",
+		AutoFarm = "Farm Màn [Bay]",
+		RemoveWalls = "Xóa Tường Tàng Hình",
+		AntiAFK = "Chống AFK",
+		ResetAll = "Tắt Tất Cả"
+	},
+	EN = {
+		Header = "FLIPPY HUB",
+		SectionMain = "MODULES",
+		SectionSpeed = "STATS",
+		Speed = "Speed (1 - 1000)",
+		SpeedHack = "Speed Hack",
+		JumpPowerHack = "Jump Power",
+		JumpPower = "Jump Power (1 - 1000)",
+		WallFling = "Wall Fling",
+		AutoJump = "Auto Jump",
+		AutoFarm = "Air Farm",
+		RemoveWalls = "Remove Invisible Walls",
+		AntiAFK = "Anti-AFK",
+		ResetAll = "Turn All Off"
+	}
+}
+
+local PURE_BLACK = Color3.fromRGB(0, 0, 0)
+local PANEL_BLACK = Color3.fromRGB(12, 12, 12)
+local ROW_BLACK = Color3.fromRGB(20, 20, 20)
+local WHITE = Color3.new(1, 1, 1)
+local OFF_GRAY = Color3.fromRGB(45, 45, 45)
+
+local function applyJumpStat(hum, val)
+	if not hum then return end
+	if hum.UseJumpPower then
+		hum.JumpPower = val
+	else
+		hum.JumpHeight = math.clamp((val * val) / (2 * workspace.Gravity), 0.1, 1000)
+	end
+end
+
+trackConn(LP.Idled:Connect(function()
+	if not isUnloaded and getgenv().FlippyConfig.AntiAFK then
+		local cam = workspace.CurrentCamera
+		if cam then
+			cam.CFrame = cam.CFrame * CFrame.Angles(0, math.rad(1), 0)
+		end
+	end
+end))
+
+local function setWalls(on)
+	if on then
+		table.clear(hiddenWalls)
+		for _, v in ipairs(workspace:GetDescendants()) do
+			if v:IsA("BasePart") and v.Transparency >= 0.99 and v.CanCollide then
+				hiddenWalls[v] = true
+				v.CanCollide = false
+			end
+		end
+	else
+		for p in pairs(hiddenWalls) do
+			if p and p.Parent then
+				p.CanCollide = true
+			end
+		end
+		table.clear(hiddenWalls)
+	end
+end
+
+local function attachGui(screenGui)
+	local playerGui = LP:FindFirstChildOfClass("PlayerGui")
+	local placed = false
+	pcall(function()
+		if gethui then
+			screenGui.Parent = gethui()
+			placed = true
+		end
+	end)
+	if not placed then
+		pcall(function()
+			if syn and syn.protect_gui then
+				syn.protect_gui(screenGui)
+				screenGui.Parent = CoreGui
+				placed = true
+			end
+		end)
+	end
+	if not placed then
+		pcall(function()
+			screenGui.Parent = playerGui or CoreGui
+			placed = true
+		end)
+	end
+	if not placed and playerGui then
+		screenGui.Parent = playerGui
+	end
+end
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "FlippyDualGui"
+Gui.ResetOnSpawn = false
+Gui.IgnoreGuiInset = true
+Gui.DisplayOrder = 999999
+Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+attachGui(Gui)
+
+-- Nút Minimize: mặt cười trắng, nền đen, viền trắng
+local MiniBtn = Instance.new("TextButton", Gui)
+MiniBtn.Size = UDim2.new(0, 40, 0, 40)
+MiniBtn.Position = UDim2.new(0, 14, 0, 72)
+MiniBtn.BackgroundColor3 = PURE_BLACK
+MiniBtn.Text = "☺"
+MiniBtn.TextColor3 = WHITE
+MiniBtn.TextSize = 22
+MiniBtn.Font = Enum.Font.GothamBold
+MiniBtn.Active = true
+MiniBtn.Draggable = true
+MiniBtn.Visible = false
+MiniBtn.BackgroundTransparency = 1
+MiniBtn.TextTransparency = 1
+Instance.new("UICorner", MiniBtn).CornerRadius = UDim.new(0, 8)
+local MiniStroke = Instance.new("UIStroke", MiniBtn)
+MiniStroke.Color = WHITE
+MiniStroke.Thickness = 1.5
+MiniStroke.Transparency = 1
+
+-- Người que đang bơi cong cong + đầu mặt cười y chang logo bay vòng quanh nút minimize
+local SwimmerOrbit = Instance.new("Frame", Gui)
+SwimmerOrbit.Name = "FlippySwimmerOrbit"
+SwimmerOrbit.Size = UDim2.new(0, 26, 0, 26)
+SwimmerOrbit.BackgroundTransparency = 1
+SwimmerOrbit.Visible = false
+SwimmerOrbit.ZIndex = 20
+
+local SwimCanvas = Instance.new("CanvasGroup", SwimmerOrbit)
+SwimCanvas.Size = UDim2.new(1, 0, 1, 0)
+SwimCanvas.BackgroundTransparency = 1
+SwimCanvas.GroupTransparency = 1
+
+local SwimCurve = Instance.new("Path2D")
+SwimCurve.Parent = SwimCanvas
+SwimCurve.Color3 = WHITE
+SwimCurve.Thickness = 1.6
+SwimCurve.ZIndex = 21
+
+local SwimHead = Instance.new("TextLabel", SwimCanvas)
+SwimHead.Size = UDim2.new(0, 14, 0, 14)
+SwimHead.Position = UDim2.new(0, 11, 0, 1)
+SwimHead.BackgroundColor3 = PURE_BLACK
+SwimHead.Text = "☺"
+SwimHead.TextColor3 = WHITE
+SwimHead.TextSize = 11
+SwimHead.Font = Enum.Font.GothamBold
+SwimHead.ZIndex = 22
+Instance.new("UICorner", SwimHead).CornerRadius = UDim.new(0, 4)
+local SwimHeadStroke = Instance.new("UIStroke", SwimHead)
+SwimHeadStroke.Color = WHITE
+SwimHeadStroke.Thickness = 1
+
+local function updateSwimmerCurve(phase)
+	local b1 = math.sin(phase) * 3.2
+	local b2 = math.sin(phase - 1.2) * 3.8
+	local f1 = math.sin(phase + 0.9) * 3.0
+	local f2 = math.sin(phase - 0.5) * 3.4
+
+	SwimCurve:SetControlPoints({
+		Path2DControlPoint.new(UDim2.fromOffset(17, 7), UDim2.fromOffset(2, -2), UDim2.fromOffset(-2, 2)),
+		Path2DControlPoint.new(UDim2.fromOffset(12, 13 + b1 * 0.4), UDim2.fromOffset(-3, 2), UDim2.fromOffset(3, -2)),
+		Path2DControlPoint.new(UDim2.fromOffset(5, 17 + b2), UDim2.fromOffset(-2, -3), UDim2.fromOffset(2, 3)),
+		Path2DControlPoint.new(UDim2.fromOffset(12, 13 + b1 * 0.4), UDim2.fromOffset(-2, -2), UDim2.fromOffset(2, 2)),
+		Path2DControlPoint.new(UDim2.fromOffset(18, 12 + f1), UDim2.fromOffset(-2, -3), UDim2.fromOffset(3, 2)),
+		Path2DControlPoint.new(UDim2.fromOffset(23, 16 + f2), UDim2.fromOffset(-2, -2), UDim2.fromOffset(2, 3))
+	})
+end
+updateSwimmerCurve(0)
+
+local orbitAngle = 0
+local swimPhase = 0
+trackConn(RunService.RenderStepped:Connect(function(dt)
+	if isUnloaded or not MiniBtn or not MiniBtn.Parent or not SwimmerOrbit or not SwimmerOrbit.Parent then return end
+	if not MiniBtn.Visible then
+		SwimmerOrbit.Visible = false
+		return
+	end
+
+	SwimmerOrbit.Visible = true
+	orbitAngle = (orbitAngle + dt * 2.2) % (math.pi * 2)
+	swimPhase = (swimPhase + dt * 9.5) % (math.pi * 2)
+
+	local radius = 26
+	local centerX = MiniBtn.AbsolutePosition.X + MiniBtn.AbsoluteSize.X * 0.5
+	local centerY = MiniBtn.AbsolutePosition.Y + MiniBtn.AbsoluteSize.Y * 0.5
+	local orbX = centerX + math.cos(orbitAngle) * radius - SwimmerOrbit.AbsoluteSize.X * 0.5
+	local orbY = centerY + math.sin(orbitAngle) * radius - SwimmerOrbit.AbsoluteSize.Y * 0.5
+
+	SwimmerOrbit.Position = UDim2.fromOffset(orbX, orbY)
+	SwimCanvas.Rotation = math.deg(orbitAngle) + 90
+	updateSwimmerCurve(swimPhase)
+end))
+
+-- Khung chính dạng 2 cột mới (344x236)
+local Dock = Instance.new("Frame", Gui)
+Dock.Size = UDim2.new(0, 344, 0, 236)
+Dock.Position = UDim2.new(0.5, -172, 0.5, -118)
+Dock.BackgroundColor3 = PURE_BLACK
+Dock.Active = true
+Dock.Draggable = true
+Dock.Visible = false
+Dock.BackgroundTransparency = 1
+Instance.new("UICorner", Dock).CornerRadius = UDim.new(0, 10)
+local DockStroke = Instance.new("UIStroke", Dock)
+DockStroke.Color = WHITE
+DockStroke.Thickness = 1.5
+DockStroke.Transparency = 1
+
+MiniBtn.MouseButton1Click:Connect(function()
+	Dock.Visible = not Dock.Visible
+end)
+trackConn(UIS.InputBegan:Connect(function(i, gp)
+	if not gp and i.KeyCode == Enum.KeyCode.RightShift and MiniBtn.Visible then
+		Dock.Visible = not Dock.Visible
+	end
+end))
+
+local TopBar = Instance.new("Frame", Dock)
+TopBar.Size = UDim2.new(1, -12, 0, 30)
+TopBar.Position = UDim2.new(0, 6, 0, 6)
+TopBar.BackgroundColor3 = PANEL_BLACK
+TopBar.BackgroundTransparency = 1
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 7)
+local TopStroke = Instance.new("UIStroke", TopBar)
+TopStroke.Color = WHITE
+TopStroke.Thickness = 1
+TopStroke.Transparency = 1
+
+local CornerFace = Instance.new("TextLabel", TopBar)
+CornerFace.Size = UDim2.new(0, 22, 0, 22)
+CornerFace.Position = UDim2.new(0, 4, 0.5, -11)
+CornerFace.BackgroundColor3 = PURE_BLACK
+CornerFace.BackgroundTransparency = 1
+CornerFace.TextTransparency = 1
+CornerFace.Text = "☺"
+CornerFace.TextColor3 = WHITE
+CornerFace.TextSize = 15
+CornerFace.Font = Enum.Font.GothamBold
+Instance.new("UICorner", CornerFace).CornerRadius = UDim.new(0, 5)
+local CornerFaceStroke = Instance.new("UIStroke", CornerFace)
+CornerFaceStroke.Color = WHITE
+CornerFaceStroke.Thickness = 1
+CornerFaceStroke.Transparency = 1
+
+local HeaderLabel = Instance.new("TextLabel", TopBar)
+HeaderLabel.Size = UDim2.new(0, 130, 1, 0)
+HeaderLabel.Position = UDim2.new(0, 32, 0, 0)
+HeaderLabel.BackgroundTransparency = 1
+HeaderLabel.TextTransparency = 1
+HeaderLabel.Text = Locales[Lang].Header
+HeaderLabel.TextColor3 = WHITE
+HeaderLabel.TextSize = 11
+HeaderLabel.Font = Enum.Font.GothamBlack
+HeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local CloseBtn = Instance.new("TextButton", TopBar)
+CloseBtn.Size = UDim2.new(0, 22, 0, 22)
+CloseBtn.Position = UDim2.new(1, -26, 0.5, -11)
+CloseBtn.BackgroundColor3 = PURE_BLACK
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.TextTransparency = 1
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = WHITE
+CloseBtn.TextSize = 11
+CloseBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 5)
+local CloseStroke = Instance.new("UIStroke", CloseBtn)
+CloseStroke.Color = WHITE
+CloseStroke.Thickness = 1
+CloseStroke.Transparency = 1
+
+local SwitchLang = Instance.new("TextButton", TopBar)
+SwitchLang.Size = UDim2.new(0, 44, 0, 22)
+SwitchLang.Position = UDim2.new(1, -74, 0.5, -11)
+SwitchLang.BackgroundColor3 = PURE_BLACK
+SwitchLang.BackgroundTransparency = 1
+SwitchLang.TextTransparency = 1
+SwitchLang.Text = "VI/EN"
+SwitchLang.TextColor3 = WHITE
+SwitchLang.TextSize = 10
+SwitchLang.Font = Enum.Font.GothamBold
+Instance.new("UICorner", SwitchLang).CornerRadius = UDim.new(0, 5)
+local SwitchStroke = Instance.new("UIStroke", SwitchLang)
+SwitchStroke.Color = WHITE
+SwitchStroke.Thickness = 1
+SwitchStroke.Transparency = 1
+
+local LeftCol = Instance.new("Frame", Dock)
+LeftCol.Size = UDim2.new(0.56, -8, 1, -46)
+LeftCol.Position = UDim2.new(0, 6, 0, 41)
+LeftCol.BackgroundColor3 = PANEL_BLACK
+LeftCol.BackgroundTransparency = 1
+Instance.new("UICorner", LeftCol).CornerRadius = UDim.new(0, 8)
+local LeftStroke = Instance.new("UIStroke", LeftCol)
+LeftStroke.Color = WHITE
+LeftStroke.Thickness = 1
+LeftStroke.Transparency = 1
+
+local LeftTitle = Instance.new("TextLabel", LeftCol)
+LeftTitle.Size = UDim2.new(1, -12, 0, 18)
+LeftTitle.Position = UDim2.new(0, 6, 0, 4)
+LeftTitle.BackgroundTransparency = 1
+LeftTitle.TextTransparency = 1
+LeftTitle.Text = Locales[Lang].SectionMain
+LeftTitle.TextColor3 = WHITE
+LeftTitle.TextSize = 9
+LeftTitle.Font = Enum.Font.GothamBold
+LeftTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+local ModScroll = Instance.new("ScrollingFrame", LeftCol)
+ModScroll.Size = UDim2.new(1, -10, 1, -26)
+ModScroll.Position = UDim2.new(0, 5, 0, 22)
+ModScroll.BackgroundTransparency = 1
+ModScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+ModScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+ModScroll.ScrollBarThickness = 2
+ModScroll.ScrollBarImageColor3 = WHITE
+ModScroll.ScrollBarImageTransparency = 1
+local ModLayout = Instance.new("UIListLayout", ModScroll)
+ModLayout.SortOrder = Enum.SortOrder.LayoutOrder
+ModLayout.Padding = UDim.new(0, 4)
+
+-- Cột phải: chỉnh tốc độ, lực nhảy & nút tắt nhanh
+local RightCol = Instance.new("Frame", Dock)
+RightCol.Size = UDim2.new(0.44, -6, 1, -46)
+RightCol.Position = UDim2.new(0.56, 2, 0, 41)
+RightCol.BackgroundColor3 = PANEL_BLACK
+RightCol.BackgroundTransparency = 1
+Instance.new("UICorner", RightCol).CornerRadius = UDim.new(0, 8)
+local RightStroke = Instance.new("UIStroke", RightCol)
+RightStroke.Color = WHITE
+RightStroke.Thickness = 1
+RightStroke.Transparency = 1
+
+local RightTitle = Instance.new("TextLabel", RightCol)
+RightTitle.Size = UDim2.new(1, -12, 0, 16)
+RightTitle.Position = UDim2.new(0, 6, 0, 3)
+RightTitle.BackgroundTransparency = 1
+RightTitle.TextTransparency = 1
+RightTitle.Text = Locales[Lang].SectionSpeed
+RightTitle.TextColor3 = WHITE
+RightTitle.TextSize = 9
+RightTitle.Font = Enum.Font.GothamBold
+RightTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+local RightScroll = Instance.new("ScrollingFrame", RightCol)
+RightScroll.Size = UDim2.new(1, -10, 1, -52)
+RightScroll.Position = UDim2.new(0, 5, 0, 20)
+RightScroll.BackgroundTransparency = 1
+RightScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+RightScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+RightScroll.ScrollBarThickness = 2
+RightScroll.ScrollBarImageColor3 = WHITE
+RightScroll.ScrollBarImageTransparency = 1
+local RightLayout = Instance.new("UIListLayout", RightScroll)
+RightLayout.SortOrder = Enum.SortOrder.LayoutOrder
+RightLayout.Padding = UDim.new(0, 4)
+
+local SpeedBoxCard = Instance.new("Frame", RightScroll)
+SpeedBoxCard.Size = UDim2.new(1, 0, 0, 54)
+SpeedBoxCard.BackgroundColor3 = ROW_BLACK
+SpeedBoxCard.BackgroundTransparency = 1
+Instance.new("UICorner", SpeedBoxCard).CornerRadius = UDim.new(0, 7)
+local SpeedCardStroke = Instance.new("UIStroke", SpeedBoxCard)
+SpeedCardStroke.Color = WHITE
+SpeedCardStroke.Thickness = 1
+SpeedCardStroke.Transparency = 1
+
+local SpeedLabel = Instance.new("TextLabel", SpeedBoxCard)
+SpeedLabel.Size = UDim2.new(1, -10, 0, 18)
+SpeedLabel.Position = UDim2.new(0, 5, 0, 3)
+SpeedLabel.BackgroundTransparency = 1
+SpeedLabel.TextTransparency = 1
+SpeedLabel.Text = Locales[Lang].Speed
+SpeedLabel.TextColor3 = WHITE
+SpeedLabel.TextSize = 9
+SpeedLabel.Font = Enum.Font.GothamMedium
+SpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local SpeedInput = Instance.new("TextBox", SpeedBoxCard)
+SpeedInput.Size = UDim2.new(1, -10, 0, 24)
+SpeedInput.Position = UDim2.new(0, 5, 0, 24)
+SpeedInput.BackgroundColor3 = PURE_BLACK
+SpeedInput.BackgroundTransparency = 1
+SpeedInput.TextTransparency = 1
+SpeedInput.Text = "16"
+SpeedInput.TextColor3 = WHITE
+SpeedInput.TextSize = 11
+SpeedInput.Font = Enum.Font.GothamBold
+Instance.new("UICorner", SpeedInput).CornerRadius = UDim.new(0, 5)
+local SpeedInputStroke = Instance.new("UIStroke", SpeedInput)
+SpeedInputStroke.Color = WHITE
+SpeedInputStroke.Thickness = 1
+SpeedInputStroke.Transparency = 1
+
+local JumpBoxCard = Instance.new("Frame", RightScroll)
+JumpBoxCard.Size = UDim2.new(1, 0, 0, 54)
+JumpBoxCard.BackgroundColor3 = ROW_BLACK
+JumpBoxCard.BackgroundTransparency = 1
+Instance.new("UICorner", JumpBoxCard).CornerRadius = UDim.new(0, 7)
+local JumpCardStroke = Instance.new("UIStroke", JumpBoxCard)
+JumpCardStroke.Color = WHITE
+JumpCardStroke.Thickness = 1
+JumpCardStroke.Transparency = 1
+
+local JumpLabel = Instance.new("TextLabel", JumpBoxCard)
+JumpLabel.Size = UDim2.new(1, -10, 0, 18)
+JumpLabel.Position = UDim2.new(0, 5, 0, 3)
+JumpLabel.BackgroundTransparency = 1
+JumpLabel.TextTransparency = 1
+JumpLabel.Text = Locales[Lang].JumpPower
+JumpLabel.TextColor3 = WHITE
+JumpLabel.TextSize = 9
+JumpLabel.Font = Enum.Font.GothamMedium
+JumpLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local JumpInput = Instance.new("TextBox", JumpBoxCard)
+JumpInput.Size = UDim2.new(1, -10, 0, 24)
+JumpInput.Position = UDim2.new(0, 5, 0, 24)
+JumpInput.BackgroundColor3 = PURE_BLACK
+JumpInput.BackgroundTransparency = 1
+JumpInput.TextTransparency = 1
+JumpInput.Text = "50"
+JumpInput.TextColor3 = WHITE
+JumpInput.TextSize = 11
+JumpInput.Font = Enum.Font.GothamBold
+Instance.new("UICorner", JumpInput).CornerRadius = UDim.new(0, 5)
+local JumpInputStroke = Instance.new("UIStroke", JumpInput)
+JumpInputStroke.Color = WHITE
+JumpInputStroke.Thickness = 1
+JumpInputStroke.Transparency = 1
+
+local ResetAllBtn = Instance.new("TextButton", RightCol)
+ResetAllBtn.Size = UDim2.new(1, -12, 0, 26)
+ResetAllBtn.Position = UDim2.new(0, 6, 1, -32)
+ResetAllBtn.BackgroundColor3 = ROW_BLACK
+ResetAllBtn.BackgroundTransparency = 1
+ResetAllBtn.TextTransparency = 1
+ResetAllBtn.Text = Locales[Lang].ResetAll
+ResetAllBtn.TextColor3 = WHITE
+ResetAllBtn.TextSize = 10
+ResetAllBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", ResetAllBtn).CornerRadius = UDim.new(0, 7)
+local ResetAllStroke = Instance.new("UIStroke", ResetAllBtn)
+ResetAllStroke.Color = WHITE
+ResetAllStroke.Thickness = 1
+ResetAllStroke.Transparency = 1
+
+local labelRefs = {}
+local toggleSetters = {}
+local fadeList = {
+	{ obj = Dock, props = { BackgroundTransparency = 0 } },
+	{ obj = DockStroke, props = { Transparency = 0 } },
+	{ obj = TopBar, props = { BackgroundTransparency = 0 } },
+	{ obj = TopStroke, props = { Transparency = 0 } },
+	{ obj = CornerFace, props = { BackgroundTransparency = 0, TextTransparency = 0 } },
+	{ obj = CornerFaceStroke, props = { Transparency = 0 } },
+	{ obj = HeaderLabel, props = { TextTransparency = 0 } },
+	{ obj = CloseBtn, props = { BackgroundTransparency = 0, TextTransparency = 0 } },
+	{ obj = CloseStroke, props = { Transparency = 0 } },
+	{ obj = SwitchLang, props = { BackgroundTransparency = 0, TextTransparency = 0 } },
+	{ obj = SwitchStroke, props = { Transparency = 0 } },
+	{ obj = LeftCol, props = { BackgroundTransparency = 0 } },
+	{ obj = LeftStroke, props = { Transparency = 0 } },
+	{ obj = LeftTitle, props = { TextTransparency = 0 } },
+	{ obj = ModScroll, props = { ScrollBarImageTransparency = 0 } },
+	{ obj = RightCol, props = { BackgroundTransparency = 0 } },
+	{ obj = RightStroke, props = { Transparency = 0 } },
+	{ obj = RightTitle, props = { TextTransparency = 0 } },
+	{ obj = RightScroll, props = { ScrollBarImageTransparency = 0 } },
+	{ obj = SpeedBoxCard, props = { BackgroundTransparency = 0 } },
+	{ obj = SpeedCardStroke, props = { Transparency = 0 } },
+	{ obj = SpeedLabel, props = { TextTransparency = 0 } },
+	{ obj = SpeedInput, props = { BackgroundTransparency = 0, TextTransparency = 0 } },
+	{ obj = SpeedInputStroke, props = { Transparency = 0 } },
+	{ obj = JumpBoxCard, props = { BackgroundTransparency = 0 } },
+	{ obj = JumpCardStroke, props = { Transparency = 0 } },
+	{ obj = JumpLabel, props = { TextTransparency = 0 } },
+	{ obj = JumpInput, props = { BackgroundTransparency = 0, TextTransparency = 0 } },
+	{ obj = JumpInputStroke, props = { Transparency = 0 } },
+	{ obj = ResetAllBtn, props = { BackgroundTransparency = 0, TextTransparency = 0 } },
+	{ obj = ResetAllStroke, props = { Transparency = 0 } },
+	{ obj = MiniBtn, props = { BackgroundTransparency = 0, TextTransparency = 0 } },
+	{ obj = MiniStroke, props = { Transparency = 0 } },
+	{ obj = SwimCanvas, props = { GroupTransparency = 0 } }
+}
+
+local function createModuleRow(key, defaultOn, callback)
+	local Row = Instance.new("Frame", ModScroll)
+	Row.Size = UDim2.new(1, 0, 0, 28)
+	Row.BackgroundColor3 = ROW_BLACK
+	Row.BackgroundTransparency = 1
+	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 6)
+	local rowStroke = Instance.new("UIStroke", Row)
+	rowStroke.Color = WHITE
+	rowStroke.Thickness = 1
+	rowStroke.Transparency = 1
+
+	local NameLbl = Instance.new("TextLabel", Row)
+	NameLbl.Size = UDim2.new(0.68, 0, 1, 0)
+	NameLbl.Position = UDim2.new(0, 7, 0, 0)
+	NameLbl.BackgroundTransparency = 1
+	NameLbl.TextTransparency = 1
+	NameLbl.Text = Locales[Lang][key]
+	NameLbl.TextColor3 = WHITE
+	NameLbl.TextSize = 10
+	NameLbl.Font = Enum.Font.GothamMedium
+	NameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	table.insert(labelRefs, { lbl = NameLbl, key = key })
+
+	local Pill = Instance.new("TextButton", Row)
+	Pill.Size = UDim2.new(0, 32, 0, 16)
+	Pill.Position = UDim2.new(1, -38, 0.5, -8)
+	Pill.BackgroundColor3 = defaultOn and WHITE or OFF_GRAY
+	Pill.BackgroundTransparency = 1
+	Pill.Text = ""
+	Instance.new("UICorner", Pill).CornerRadius = UDim.new(1, 0)
+	local pillStroke = Instance.new("UIStroke", Pill)
+	pillStroke.Color = WHITE
+	pillStroke.Thickness = 1
+	pillStroke.Transparency = 1
+
+	local Knob = Instance.new("Frame", Pill)
+	Knob.Size = UDim2.new(0, 12, 0, 12)
+	Knob.Position = defaultOn and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6)
+	Knob.BackgroundColor3 = defaultOn and PURE_BLACK or WHITE
+	Knob.BackgroundTransparency = 1
+	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
+
+	table.insert(fadeList, { obj = Row, props = { BackgroundTransparency = 0 } })
+	table.insert(fadeList, { obj = rowStroke, props = { Transparency = 0 } })
+	table.insert(fadeList, { obj = NameLbl, props = { TextTransparency = 0 } })
+	table.insert(fadeList, { obj = Pill, props = { BackgroundTransparency = 0 } })
+	table.insert(fadeList, { obj = pillStroke, props = { Transparency = 0 } })
+	table.insert(fadeList, { obj = Knob, props = { BackgroundTransparency = 0 } })
+
+	local state = defaultOn
+	local function setState(newVal, fire)
+		state = newVal
+		Knob.Position = state and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6)
+		Knob.BackgroundColor3 = state and PURE_BLACK or WHITE
+		Pill.BackgroundColor3 = state and WHITE or OFF_GRAY
+		if fire then
+			callback(state)
+		end
+	end
+
+	toggleSetters[key] = function(newVal)
+		setState(newVal, false)
+	end
+
+	Pill.MouseButton1Click:Connect(function()
+		setState(not state, true)
+	end)
+end
+
+local function refreshLanguage()
+	HeaderLabel.Text = Locales[Lang].Header
+	LeftTitle.Text = Locales[Lang].SectionMain
+	RightTitle.Text = Locales[Lang].SectionSpeed
+	SpeedLabel.Text = Locales[Lang].Speed
+	JumpLabel.Text = Locales[Lang].JumpPower
+	ResetAllBtn.Text = Locales[Lang].ResetAll
+	for _, item in ipairs(labelRefs) do
+		item.lbl.Text = Locales[Lang][item.key]
+	end
+end
+
+SwitchLang.MouseButton1Click:Connect(function()
+	Lang = Lang == "VI" and "EN" or "VI"
+	refreshLanguage()
+end)
+
+SpeedInput.FocusLost:Connect(function()
+	local val = tonumber(SpeedInput.Text)
+	if val then
+		val = math.clamp(val, 1, 1000)
+		SpeedInput.Text = tostring(val)
+		getgenv().FlippyConfig.WalkSpeed = val
+	else
+		SpeedInput.Text = tostring(getgenv().FlippyConfig.WalkSpeed)
+	end
+end)
+
+JumpInput.FocusLost:Connect(function()
+	local val = tonumber(JumpInput.Text)
+	if val then
+		val = math.clamp(val, 1, 1000)
+		JumpInput.Text = tostring(val)
+		getgenv().FlippyConfig.JumpPower = val
+	else
+		JumpInput.Text = tostring(getgenv().FlippyConfig.JumpPower)
+	end
+end)
+
+trackConn(LP.CharacterAdded:Connect(function()
+	AirPos = nil
+end))
+
+createModuleRow("SpeedHack", false, function(s)
+	getgenv().FlippyConfig.SpeedHack = s
+	if not s and LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") then
+		LP.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
+	end
+end)
+createModuleRow("JumpPowerHack", false, function(s)
+	getgenv().FlippyConfig.JumpPowerHack = s
+	if not s and LP.Character then
+		applyJumpStat(LP.Character:FindFirstChildOfClass("Humanoid"), 50)
+	end
+end)
+createModuleRow("WallFling", false, function(s)
+	getgenv().FlippyConfig.WallFling = s
+end)
+createModuleRow("AutoJump", false, function(s)
+	getgenv().FlippyConfig.AutoJump = s
+end)
+createModuleRow("AutoFarm", false, function(s)
+	getgenv().FlippyConfig.AutoFarmLevel = s
+	local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+	AirPos = (s and r) and (r.Position + Vector3.new(0, 60, 0)) or nil
+end)
+createModuleRow("RemoveWalls", false, function(s)
+	getgenv().FlippyConfig.RemoveWalls = s
+	setWalls(s)
+end)
+createModuleRow("AntiAFK", true, function(s)
+	getgenv().FlippyConfig.AntiAFK = s
+end)
+
+local function turnOffActiveFeatures()
+	getgenv().FlippyConfig.SpeedHack = false
+	getgenv().FlippyConfig.JumpPowerHack = false
+	getgenv().FlippyConfig.WallFling = false
+	getgenv().FlippyConfig.AutoJump = false
+	getgenv().FlippyConfig.AutoFarmLevel = false
+	getgenv().FlippyConfig.RemoveWalls = false
+	getgenv().FlippyConfig.AntiAFK = false
+	AirPos = nil
+
+	for _, setter in pairs(toggleSetters) do
+		setter(false)
+	end
+
+	setWalls(false)
+
+	if LP.Character then
+		local hum = LP.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = 16
+			applyJumpStat(hum, 50)
+		end
+	end
+end
+
+ResetAllBtn.MouseButton1Click:Connect(turnOffActiveFeatures)
+
+local function shutdownScript()
+	isUnloaded = true
+	turnOffActiveFeatures()
+
+	for _, conn in ipairs(connections) do
+		if conn and conn.Connected then
+			conn:Disconnect()
+		end
+	end
+	table.clear(connections)
+
+	if Gui and Gui.Parent then
+		Gui:Destroy()
+	end
+end
+
+CloseBtn.MouseButton1Click:Connect(shutdownScript)
+
+trackConn(RunService.RenderStepped:Connect(function()
+	if isUnloaded then return end
+	local cfg, char = getgenv().FlippyConfig, LP.Character
+	if not char then return end
+	local hum, root = char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
+	if hum and root then
+		if cfg.SpeedHack then
+			hum.WalkSpeed = cfg.WalkSpeed
+		end
+		if cfg.JumpPowerHack then
+			applyJumpStat(hum, cfg.JumpPower)
+		end
+		if cfg.WallFling then
+			local op = OverlapParams.new()
+			op.FilterType = Enum.RaycastFilterType.Exclude
+			op.FilterDescendantsInstances = { char }
+			for _, p in ipairs(workspace:GetPartBoundsInBox(root.CFrame, root.Size + Vector3.new(1, 1, 1), op)) do
+				if p.CanCollide then
+					root.AssemblyLinearVelocity = root.CFrame.LookVector * 150 + Vector3.new(0, 50, 0)
+					break
+				end
+			end
+		end
+		if cfg.AutoJump and hum.FloorMaterial ~= Enum.Material.Air and not cfg.AutoFarmLevel then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+		if cfg.AutoFarmLevel then
+			if not AirPos then
+				AirPos = root.Position + Vector3.new(0, 60, 0)
+			end
+			root.CFrame = CFrame.new(AirPos)
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+	end
+end))
+
+local function revealNewMenu()
+	if isUnloaded then return end
+	if not Gui or not Gui.Parent then
+		Gui = Instance.new("ScreenGui")
+		Gui.Name = "FlippyDualGui"
+		Gui.ResetOnSpawn = false
+		Gui.IgnoreGuiInset = true
+		Gui.DisplayOrder = 999999
+		Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		attachGui(Gui)
+		Dock.Parent = Gui
+		MiniBtn.Parent = Gui
+		SwimmerOrbit.Parent = Gui
+	end
+	Dock.Visible = true
+	MiniBtn.Visible = true
+	SwimmerOrbit.Visible = true
+	local showTween = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, item in ipairs(fadeList) do
+		if item.obj and item.obj.Parent then
+			pcall(function()
+				TweenService:Create(item.obj, showTween, item.props):Play()
+			end)
+		end
+	end
+end
+
+-- Loading 5 giây -> hiện chữ done -> mờ biến mất -> menu rõ dần
+local LoadBox = Instance.new("Frame", Gui)
+LoadBox.Size = UDim2.new(0, 270, 0, 124)
+LoadBox.Position = UDim2.new(0.5, -135, 0.5, -62)
+LoadBox.BackgroundColor3 = PANEL_BLACK
+LoadBox.Active = true
+LoadBox.Visible = true
+Instance.new("UICorner", LoadBox).CornerRadius = UDim.new(0, 12)
+local LoadStroke = Instance.new("UIStroke", LoadBox)
+LoadStroke.Color = WHITE
+LoadStroke.Thickness = 1.5
+
+local BrandLabel = Instance.new("TextLabel", LoadBox)
+BrandLabel.Size = UDim2.new(1, -16, 0, 28)
+BrandLabel.Position = UDim2.new(0, 8, 0, 10)
+BrandLabel.BackgroundTransparency = 1
+BrandLabel.Text = "By Flippy 🥶"
+BrandLabel.TextColor3 = WHITE
+BrandLabel.TextSize = 15
+BrandLabel.Font = Enum.Font.GothamBold
+
+local BarTrack = Instance.new("Frame", LoadBox)
+BarTrack.Size = UDim2.new(1, -32, 0, 12)
+BarTrack.Position = UDim2.new(0, 16, 0.5, -6)
+BarTrack.BackgroundColor3 = ROW_BLACK
+Instance.new("UICorner", BarTrack).CornerRadius = UDim.new(1, 0)
+local TrackStroke = Instance.new("UIStroke", BarTrack)
+TrackStroke.Color = WHITE
+TrackStroke.Thickness = 1
+
+local BarFill = Instance.new("Frame", BarTrack)
+BarFill.Size = UDim2.new(0, 0, 1, 0)
+BarFill.Position = UDim2.new(0, 0, 0, 0)
+BarFill.BackgroundColor3 = WHITE
+Instance.new("UICorner", BarFill).CornerRadius = UDim.new(1, 0)
+
+local StatusLabel = Instance.new("TextLabel", LoadBox)
+StatusLabel.Size = UDim2.new(1, -16, 0, 24)
+StatusLabel.Position = UDim2.new(0, 8, 1, -34)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "Loading character"
+StatusLabel.TextColor3 = WHITE
+StatusLabel.TextSize = 12
+StatusLabel.Font = Enum.Font.GothamMedium
+
+local DoneLabel = Instance.new("TextLabel", LoadBox)
+DoneLabel.Size = UDim2.new(1, -12, 1, -12)
+DoneLabel.Position = UDim2.new(0, 6, 0, 6)
+DoneLabel.BackgroundTransparency = 1
+DoneLabel.TextTransparency = 1
+DoneLabel.Text = "done"
+DoneLabel.TextColor3 = WHITE
+DoneLabel.TextSize = 36
+DoneLabel.Font = Enum.Font.GothamBlack
+DoneLabel.Visible = false
+
+task.spawn(function()
+	pcall(function()
+		local stages = {
+			{ text = "Loading character", target = 0.25, dur = 1.25 },
+			{ text = "Loading game", target = 0.5, dur = 1.25 },
+			{ text = "Loading server", target = 0.75, dur = 1.25 },
+			{ text = "Loading module", target = 1, dur = 1.25 }
+		}
+
+		for _, st in ipairs(stages) do
+			if isUnloaded or not Gui.Parent then return end
+			StatusLabel.Text = st.text
+			local tw = TweenService:Create(BarFill, TweenInfo.new(st.dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = UDim2.new(st.target, 0, 1, 0)
+			})
+			tw:Play()
+			tw.Completed:Wait()
+		end
+
+		if isUnloaded or not Gui.Parent then return end
+		task.wait(0.15)
+
+		local backFade = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(BrandLabel, backFade, { TextTransparency = 1 }):Play()
+		TweenService:Create(BarTrack, backFade, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(TrackStroke, backFade, { Transparency = 1 }):Play()
+		TweenService:Create(BarFill, backFade, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(StatusLabel, backFade, { TextTransparency = 1 }):Play()
+		task.wait(0.22)
+
+		if isUnloaded or not Gui.Parent then return end
+		BrandLabel.Visible = false
+		BarTrack.Visible = false
+		StatusLabel.Visible = false
+
+		DoneLabel.Visible = true
+		local doneIn = TweenService:Create(DoneLabel, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			TextTransparency = 0
+		})
+		doneIn:Play()
+		doneIn.Completed:Wait()
+		task.wait(0.35)
+
+		if isUnloaded or not Gui.Parent then return end
+		local boxFade = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+		TweenService:Create(DoneLabel, boxFade, { TextTransparency = 1 }):Play()
+		TweenService:Create(LoadBox, boxFade, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(LoadStroke, boxFade, { Transparency = 1 }):Play()
+		task.wait(0.45)
+
+		if LoadBox and LoadBox.Parent then
+			LoadBox:Destroy()
+		end
+	end)
+
+	if LoadBox and LoadBox.Parent then
+		pcall(function() LoadBox:Destroy() end)
+	end
+	revealNewMenu()
+end)
