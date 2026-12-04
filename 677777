@@ -1,0 +1,351 @@
+if not game:IsLoaded() then game.Loaded:Wait() end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+local LP = Players.LocalPlayer
+
+local BOX_BLACK = Color3.fromRGB(14, 14, 14)
+local ROW_DARK = Color3.fromRGB(24, 24, 24)
+local INPUT_BG = Color3.fromRGB(8, 8, 8)
+local WHITE = Color3.fromRGB(255, 255, 255)
+local MUTED = Color3.fromRGB(170, 170, 170)
+
+local GREEN_ON = Color3.fromRGB(22, 163, 74)
+local GREEN_BG = Color3.fromRGB(14, 74, 36)
+local RED_OFF = Color3.fromRGB(220, 38, 38)
+local RED_BG = Color3.fromRGB(85, 16, 16)
+
+local DEFAULT_SPEED = 75
+local currentSpeed = DEFAULT_SPEED
+
+local function attachGui(gui)
+	local placed = false
+	pcall(function()
+		if typeof(gethui) == "function" then
+			local h = gethui()
+			if h then
+				gui.Parent = h
+				placed = true
+			end
+		end
+	end)
+	if not placed then
+		pcall(function()
+			if syn and typeof(syn.protect_gui) == "function" then
+				syn.protect_gui(gui)
+				gui.Parent = CoreGui
+				placed = true
+			end
+		end)
+	end
+	if not placed then
+		local ok = pcall(function()
+			gui.Parent = CoreGui
+			placed = true
+		end)
+		if not ok or not placed then
+			gui.Parent = LP:WaitForChild("PlayerGui")
+		end
+	end
+end
+
+pcall(function()
+	local old = CoreGui:FindFirstChild("FlippyFrontalJumpGui")
+	if old then old:Destroy() end
+end)
+pcall(function()
+	local pg = LP:FindFirstChild("PlayerGui")
+	local old = pg and pg:FindFirstChild("FlippyFrontalJumpGui")
+	if old then old:Destroy() end
+end)
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "FlippyFrontalJumpGui"
+Gui.Enabled = true
+Gui.ResetOnSpawn = false
+Gui.IgnoreGuiInset = true
+Gui.DisplayOrder = 10060
+Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+attachGui(Gui)
+
+local BOX_W = 186
+local BOX_H = 176
+local MINI_HEIGHT = 36
+
+local Box = Instance.new("Frame")
+Box.Name = "FrontalJumpBox"
+Box.AnchorPoint = Vector2.new(0.5, 0.5)
+Box.Position = UDim2.new(0.5, 0, 0.62, 0)
+Box.Size = UDim2.fromOffset(BOX_W, BOX_H)
+Box.BackgroundColor3 = BOX_BLACK
+Box.BorderSizePixel = 0
+Box.Active = true
+Box.ZIndex = 10
+Box.Parent = Gui
+Instance.new("UICorner", Box).CornerRadius = UDim.new(0, 12)
+local BoxStroke = Instance.new("UIStroke", Box)
+BoxStroke.Color = WHITE
+BoxStroke.Thickness = 1.4
+
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, MINI_HEIGHT)
+TopBar.Position = UDim2.fromOffset(0, 0)
+TopBar.BackgroundTransparency = 1
+TopBar.Active = true
+TopBar.ZIndex = 12
+TopBar.Parent = Box
+
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.AnchorPoint = Vector2.new(0, 0.5)
+TitleLbl.Position = UDim2.new(0, 11, 0.5, 0)
+TitleLbl.Size = UDim2.new(1, -46, 0, 20)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Text = "FRONTAL JUMP"
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.TextColor3 = WHITE
+TitleLbl.TextScaled = true
+TitleLbl.Font = Enum.Font.GothamBlack
+TitleLbl.ZIndex = 13
+TitleLbl.Parent = TopBar
+
+local MinimizeBtn = Instance.new("TextButton")
+MinimizeBtn.AnchorPoint = Vector2.new(1, 0.5)
+MinimizeBtn.Position = UDim2.new(1, -8, 0.5, 0)
+MinimizeBtn.Size = UDim2.fromOffset(22, 22)
+MinimizeBtn.BackgroundColor3 = ROW_DARK
+MinimizeBtn.Text = "-"
+MinimizeBtn.TextColor3 = WHITE
+MinimizeBtn.TextScaled = true
+MinimizeBtn.Font = Enum.Font.GothamBlack
+MinimizeBtn.ZIndex = 14
+MinimizeBtn.Parent = TopBar
+Instance.new("UICorner", MinimizeBtn).CornerRadius = UDim.new(0, 6)
+local MinStroke = Instance.new("UIStroke", MinimizeBtn)
+MinStroke.Color = MUTED
+MinStroke.Thickness = 1
+
+local Divider = Instance.new("Frame")
+Divider.Size = UDim2.new(1, -18, 0, 1)
+Divider.Position = UDim2.fromOffset(9, MINI_HEIGHT)
+Divider.BackgroundColor3 = WHITE
+Divider.BackgroundTransparency = 0.75
+Divider.BorderSizePixel = 0
+Divider.ZIndex = 12
+Divider.Parent = Box
+
+local Body = Instance.new("Frame")
+Body.Size = UDim2.new(1, -18, 1, -(MINI_HEIGHT + 14))
+Body.Position = UDim2.fromOffset(9, MINI_HEIGHT + 7)
+Body.BackgroundTransparency = 1
+Body.ZIndex = 12
+Body.Parent = Box
+
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Size = UDim2.new(1, 0, 0, 64)
+ToggleBtn.Position = UDim2.fromOffset(0, 0)
+ToggleBtn.BackgroundColor3 = RED_BG
+ToggleBtn.Text = "OFF"
+ToggleBtn.TextColor3 = WHITE
+ToggleBtn.TextScaled = true
+ToggleBtn.Font = Enum.Font.GothamBlack
+ToggleBtn.ZIndex = 13
+ToggleBtn.Parent = Body
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 8)
+local ToggleStroke = Instance.new("UIStroke", ToggleBtn)
+ToggleStroke.Color = RED_OFF
+ToggleStroke.Thickness = 1.6
+
+-- TextBox nhập tốc độ nằm bên dưới
+local SpeedBox = Instance.new("TextBox")
+SpeedBox.Size = UDim2.new(1, 0, 0, 42)
+SpeedBox.Position = UDim2.fromOffset(0, 74)
+SpeedBox.BackgroundColor3 = INPUT_BG
+SpeedBox.Text = tostring(DEFAULT_SPEED)
+SpeedBox.PlaceholderText = "Tốc độ..."
+SpeedBox.PlaceholderColor3 = MUTED
+SpeedBox.TextColor3 = WHITE
+SpeedBox.TextScaled = true
+SpeedBox.Font = Enum.Font.GothamBlack
+SpeedBox.ClearTextOnFocus = false
+SpeedBox.ZIndex = 13
+SpeedBox.Parent = Body
+Instance.new("UICorner", SpeedBox).CornerRadius = UDim.new(0, 8)
+local SpeedStroke = Instance.new("UIStroke", SpeedBox)
+SpeedStroke.Color = WHITE
+SpeedStroke.Thickness = 1.3
+
+local frontalJumpEnabled = false
+local minimized = false
+local savedWalkSpeed = nil
+local lastJumpClock = 0
+
+local function getCharacterParts()
+	local char = LP.Character
+	if not char then return nil, nil end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	return hum, hrp
+end
+
+local function parseSpeedFromBox()
+	local raw = tostring(SpeedBox.Text or "")
+	local num = tonumber(string.match(raw, "%d+%.?%d*"))
+	if num and num > 0 then
+		currentSpeed = num
+	else
+		currentSpeed = DEFAULT_SPEED
+	end
+	SpeedBox.Text = tostring(currentSpeed)
+end
+
+SpeedBox.FocusLost:Connect(parseSpeedFromBox)
+
+local function refreshVisual()
+	if frontalJumpEnabled then
+		ToggleBtn.Text = "ON (" .. tostring(currentSpeed) .. ")"
+		ToggleBtn.BackgroundColor3 = GREEN_BG
+		ToggleStroke.Color = GREEN_ON
+	else
+		ToggleBtn.Text = "OFF"
+		ToggleBtn.BackgroundColor3 = RED_BG
+		ToggleStroke.Color = RED_OFF
+		local hum = getCharacterParts()
+		if hum and savedWalkSpeed then
+			pcall(function()
+				hum.WalkSpeed = savedWalkSpeed
+			end)
+		end
+	end
+end
+
+refreshVisual()
+
+ToggleBtn.MouseButton1Click:Connect(function()
+	parseSpeedFromBox()
+	local hum = getCharacterParts()
+	if not frontalJumpEnabled then
+		if hum and savedWalkSpeed == nil then
+			savedWalkSpeed = hum.WalkSpeed
+		end
+		frontalJumpEnabled = true
+	else
+		frontalJumpEnabled = false
+	end
+	refreshVisual()
+end)
+
+MinimizeBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	if minimized then
+		Body.Visible = false
+		Divider.Visible = false
+		MinimizeBtn.Text = "+"
+		Box.Size = UDim2.fromOffset(BOX_W, MINI_HEIGHT)
+	else
+		Box.Size = UDim2.fromOffset(BOX_W, BOX_H)
+		Body.Visible = true
+		Divider.Visible = true
+		MinimizeBtn.Text = "-"
+	end
+end)
+
+local dragging = false
+local dragInput = nil
+local dragStartPos = Vector2.zero
+local boxStartPos = UDim2.new()
+
+local function beginDrag(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragInput = input
+		dragStartPos = Vector2.new(input.Position.X, input.Position.Y)
+		boxStartPos = Box.Position
+	end
+end
+
+TopBar.InputBegan:Connect(beginDrag)
+Box.InputBegan:Connect(beginDrag)
+
+TopBar.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if not dragging then return end
+	if input ~= dragInput and input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+	local delta = Vector2.new(input.Position.X, input.Position.Y) - dragStartPos
+	Box.Position = UDim2.new(
+		boxStartPos.X.Scale,
+		boxStartPos.X.Offset + delta.X,
+		boxStartPos.Y.Scale,
+		boxStartPos.Y.Offset + delta.Y
+	)
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input == dragInput or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+		dragInput = nil
+	end
+end)
+
+RunService.Heartbeat:Connect(function()
+	if not frontalJumpEnabled then return end
+	local hum, hrp = getCharacterParts()
+	if not hum or not hrp or hum.Health <= 0 then return end
+
+	pcall(function()
+		if hrp.Anchored then
+			hrp.Anchored = false
+		end
+		if hum.PlatformStand then
+			hum.PlatformStand = false
+		end
+
+		hum.WalkSpeed = currentSpeed
+
+		local cam = workspace.CurrentCamera
+		local dirUnit
+		if cam then
+			local lv = cam.CFrame.LookVector
+			local flatDir = Vector3.new(lv.X, 0, lv.Z)
+			if flatDir.Magnitude > 0.01 then
+				dirUnit = flatDir.Unit
+			end
+		end
+		if not dirUnit then
+			local lv = hrp.CFrame.LookVector
+			local flatDir = Vector3.new(lv.X, 0, lv.Z)
+			if flatDir.Magnitude > 0.01 then
+				dirUnit = flatDir.Unit
+			end
+		end
+
+		if dirUnit then
+			local curPos = hrp.Position
+			hrp.CFrame = CFrame.lookAt(curPos, curPos + dirUnit)
+			hum:Move(dirUnit, false)
+
+			local vel = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(dirUnit.X * currentSpeed, vel.Y, dirUnit.Z * currentSpeed)
+		end
+
+		local now = os.clock()
+		local st = hum:GetState()
+		local grounded = (hum.FloorMaterial ~= Enum.Material.Air)
+			or (st == Enum.HumanoidStateType.Landed)
+			or (st == Enum.HumanoidStateType.Running)
+
+		if grounded and (now - lastJumpClock) >= 0.14 then
+			lastJumpClock = now
+			hum.Jump = true
+		end
+	end)
+end)
